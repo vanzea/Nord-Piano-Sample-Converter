@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+web/dist/
+converted/
+wav-export/
+analysis/verify_records.csv
+
+# Nord samples and converted libraries are not to be shared (see README, Caveats)
+*.npno
+*.X7L
+*.X7U
+*.sf2
+*.wav
+*.sfz

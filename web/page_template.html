@@ -1,0 +1,868 @@
+<title>npno2montage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Spline+Sans+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one calm column, instrument-panel labels; the keyboard and its sample map are the only graphics. */
+:root {
+  --bg: #eceff1; --panel: #ffffff; --panel-2: #f5f6f7; --ink: #14171a; --muted: #5a636d; --line: #d3d9de;
+  --accent: #82631a; --accent-hi: #6a5013; --accent-ink: #ffffff; --accent-soft: rgba(130, 99, 26, 0.12);
+  --zone-a: #dde7ec; --zone-b: #c2d4dd; --zone-ink: #243540; --undamped: rgba(130, 99, 26, 0.24);
+  --key-white: #ffffff; --key-black: #1c1f23; --key-line: #a9b2bb; --dot: #82631a;
+  --ok: #2b7649; --warn: #8f5500; --err: #b3261e;
+  --set-up: #2a78d6; --set-down: #eb6834; --set-rel: #1baf7a; --shadow: rgba(20, 23, 26, 0.16);
+  --font-ui: "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1215; --panel: #171b20; --panel-2: #1c2126; --ink: #e6e9ec; --muted: #9aa3ad; --line: #2b323a;
+    --accent: #d7b462; --accent-hi: #e8c97c; --accent-ink: #1b1505; --accent-soft: rgba(215, 180, 98, 0.14);
+    --zone-a: #22313b; --zone-b: #2f4553; --zone-ink: #dce7ed; --undamped: rgba(215, 180, 98, 0.3);
+    --key-white: #e7eaed; --key-black: #0a0c0e; --key-line: #59636d; --dot: #b58f35;
+    --ok: #5cc98a; --warn: #e2a24a; --err: #f08a80;
+    --set-up: #3987e5; --set-down: #d95926; --set-rel: #199e70; --shadow: rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1215; --panel: #171b20; --panel-2: #1c2126; --ink: #e6e9ec; --muted: #9aa3ad; --line: #2b323a;
+  --accent: #d7b462; --accent-hi: #e8c97c; --accent-ink: #1b1505; --accent-soft: rgba(215, 180, 98, 0.14);
+  --zone-a: #22313b; --zone-b: #2f4553; --zone-ink: #dce7ed; --undamped: rgba(215, 180, 98, 0.3);
+  --key-white: #e7eaed; --key-black: #0a0c0e; --key-line: #59636d; --dot: #b58f35;
+  --ok: #5cc98a; --warn: #e2a24a; --err: #f08a80;
+  --set-up: #3987e5; --set-down: #d95926; --set-rel: #199e70; --shadow: rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+html { background: var(--bg); }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 15px; line-height: 1.5;
+  padding-inline: 16px; padding-block: 0; }
+.wrap { max-width: 940px; margin: 0 auto; padding-block: 28px 56px; display: grid; gap: 22px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.mono, .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.label { font-stretch: 75%; font-weight: 650; font-size: 11.5px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* header */
+.top { display: grid; gap: 6px; }
+.brand { font-stretch: 125%; font-weight: 780; font-size: clamp(30px, 6vw, 44px); letter-spacing: -0.02em; line-height: 1.05; }
+.brand .to { color: var(--accent); font-weight: 600; }
+.tag { color: var(--muted); max-width: 62ch; }
+
+/* drop zone */
+.drop { border: 1.5px dashed var(--line); border-radius: var(--radius); background: var(--panel-2); padding: 26px 20px;
+  display: grid; gap: 12px; justify-items: center; text-align: center; transition: border-color .15s, background .15s; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop h2 { font-size: 19px; font-weight: 650; }
+.drop p { color: var(--muted); font-size: 14px; max-width: 58ch; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* buttons */
+.btn { font: inherit; font-weight: 620; font-size: 14.5px; border-radius: 8px; padding: 9px 16px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { background: var(--accent-hi); border-color: var(--accent-hi); }
+.btn[disabled] { opacity: .55; cursor: default; }
+.btn.small { padding: 6px 12px; font-size: 13.5px; }
+
+/* options */
+.opts { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: grid; gap: 14px; }
+.opts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px 22px; }
+.opt { display: grid; gap: 6px; min-width: 0; }
+.opt .hint { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; width: max-content; max-width: 100%; }
+.seg label { position: relative; padding: 6px 12px; font-size: 13.5px; cursor: pointer; border-right: 1px solid var(--line); }
+.seg label:last-child { border-right: 0; }
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.seg input:checked + span { color: var(--accent-ink); }
+.seg label:has(input:checked) { background: var(--accent); color: var(--accent-ink); }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.slider { display: flex; align-items: center; gap: 10px; }
+.slider input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.slider output { min-width: 4.5ch; text-align: right; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.check input { accent-color: var(--accent); width: 16px; height: 16px; }
+details.adv { border-top: 1px solid var(--line); padding-top: 10px; }
+details.adv summary { cursor: pointer; font-size: 13.5px; color: var(--muted); }
+details.adv .opt { margin-top: 10px; max-width: 60ch; }
+
+/* file cards */
+.list-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.cards { display: grid; gap: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: grid; gap: 12px; min-width: 0; }
+.card.example { border-style: dashed; }
+.card-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+.card-head h3 { font-size: 20px; font-weight: 700; font-stretch: 92%; min-width: 0; overflow-wrap: anywhere; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.chip.accent { border-color: var(--accent); color: var(--accent); }
+.kbd { width: 100%; overflow-x: auto; }
+.kbd-inner { min-width: 520px; display: grid; gap: 3px; }
+.kbd svg { display: block; width: 100%; height: auto; }
+.map-label { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; font-size: 12.5px; margin-top: 9px; }
+.map-label b { font-weight: 650; }
+.map-label span { color: var(--muted); }
+.map-label.off b { color: var(--muted); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+svg.map { background: var(--panel-2); border-radius: 3px; }
+svg.map rect.s.off { fill-opacity: 0.28; }
+svg.map rect.s:hover { filter: brightness(1.22); }
+.tip { position: fixed; z-index: 10; pointer-events: none; max-width: min(360px, calc(100vw - 16px)); background: var(--panel); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px; font-size: 12.5px; line-height: 1.45; box-shadow: 0 8px 24px var(--shadow); }
+.tip .strong { font-weight: 700; font-family: var(--font-mono); font-size: 13px; }
+.tip .muted { color: var(--muted); }
+.contents { overflow-x: auto; }
+.contents table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.contents th, .contents td { text-align: left; vertical-align: top; padding: 7px 14px 7px 0; border-top: 1px solid var(--line); }
+.contents thead th { border-top: 0; padding-top: 0; font-stretch: 75%; font-weight: 650; font-size: 11.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.contents tbody th { font-weight: 650; white-space: nowrap; }
+.contents td:last-child { color: var(--muted); }
+.contents td { min-width: 12ch; }
+.st.ok { color: var(--ok); }
+details.samples summary { cursor: pointer; font-size: 13.5px; color: var(--accent); width: max-content; }
+.table-wrap { max-height: 380px; overflow: auto; margin-top: 8px; border: 1px solid var(--line); border-radius: 6px; }
+.table-wrap table { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+.table-wrap th { position: sticky; top: 0; background: var(--panel-2); text-align: left; font-stretch: 75%; font-weight: 650; font-size: 11px;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.table-wrap th, .table-wrap td { padding: 5px 10px; white-space: nowrap; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.table-wrap tr.off td { color: var(--muted); }
+.links { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; }
+@media (max-width: 600px) {
+  .map-label { position: sticky; left: 0; max-width: calc(100vw - 72px); }
+  .contents table, .contents tbody, .contents tr, .contents th, .contents td { display: block; }
+  .contents thead { display: none; }
+  .contents tr { border-top: 1px solid var(--line); padding: 8px 0; }
+  .contents th, .contents td { border-top: 0; padding: 1px 0; min-width: 0; }
+  .contents td:last-child::before { content: attr(data-pre); color: var(--muted); }
+}
+.legend { color: var(--muted); font-size: 12.5px; display: flex; gap: 14px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px 18px; }
+.stat { display: grid; gap: 1px; min-width: 0; }
+.stat .v { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 14.5px; overflow-wrap: anywhere; }
+.actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.progress { flex: 1 1 220px; min-width: 0; display: grid; gap: 4px; }
+.bar { height: 6px; border-radius: 3px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; }
+.bar > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.status { font-size: 13px; color: var(--muted); }
+.status.ok { color: var(--ok); }
+.status.err { color: var(--err); }
+.status.warn { color: var(--warn); }
+
+.muted { color: var(--muted); }
+footer { color: var(--muted); font-size: 12.5px; display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 14px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1 class="brand">npno<span class="to">2</span>montage</h1>
+    <p class="tag">Turns Nord Piano Library files (.npno) into libraries for the Yamaha MONTAGE and MONTAGE&#160;M (.X7L), or into SoundFont files (.sf2) laid out for the Korg Kronos. Everything happens in your browser: the files never leave this computer.</p>
+    <p class="links"><a class="spec-link" href="FORMAT.pdf" target="_blank" rel="noopener">The .npno file format specification (PDF)</a><a class="app-link" href="{{EDITOR_HREF}}" target="_blank" rel="noopener">npno editor: change .npno files for your Nord</a></p>
+  </header>
+
+  <section class="drop" id="drop" aria-label="Add .npno files">
+    <h2>Drop .npno files here</h2>
+    <p>Each file becomes one MONTAGE library with one Performance, or one SoundFont with one preset. Start with a Sml or Med piano: an XL piano makes a library of 0.5&#8211;1&#160;GB.</p>
+    <div class="row">
+      <label class="btn primary" for="pick">Choose files</label>
+      <input id="pick" type="file" accept=".npno" multiple hidden>
+    </div>
+  </section>
+
+  <section class="opts" aria-label="Conversion settings">
+    <div class="opts-grid">
+      <div class="opt">
+        <span class="label">Export as</span>
+        <div class="seg" role="radiogroup" aria-label="Export as">
+          <label><input type="radio" name="fmt" id="fmt-x7l" value="x7l" checked><span>MONTAGE .X7L</span></label>
+          <label><input type="radio" name="fmt" id="fmt-sf2" value="sf2"><span>SoundFont .sf2</span></label>
+        </div>
+        <span class="hint" id="fmt-hint">A library for the Yamaha MONTAGE and MONTAGE&#160;M.</span>
+      </div>
+      <div class="opt">
+        <span class="label">Sustain samples</span>
+        <div class="seg" role="radiogroup" aria-label="Sustain samples">
+          <label><input type="radio" name="sustain" id="sus-up" value="up" checked><span>Pedal up</span></label>
+          <label><input type="radio" name="sustain" id="sus-down" value="down"><span>Pedal down</span></label>
+        </div>
+        <span class="hint">Med, Lrg and XL acoustic pianos also hold a set recorded with the sustain pedal down.</span>
+      </div>
+      <div class="opt">
+        <span class="label">Key-release samples</span>
+        <label class="check x7l-only"><input type="checkbox" id="rel-on" checked> Include release noises</label>
+        <div class="slider x7l-only"><input type="range" id="rel-db" min="-20" max="6" step="1" value="-6" aria-label="Release level in dB"><output class="num" id="rel-db-out">-6 dB</output></div>
+        <span class="hint sf2-only" hidden>Left out: a SoundFont cannot play samples at key release. A key's release time follows its Nord damper time instead.</span>
+      </div>
+      <div class="opt sf2-only" hidden>
+        <span class="label">Velocity zones</span>
+        <div class="seg" role="radiogroup" aria-label="Velocity zones">
+          <label><input type="radio" name="vz" id="vz-16" value="16" checked><span>Up to 16</span></label>
+          <label><input type="radio" name="vz" id="vz-8" value="8"><span>Up to 8</span></label>
+          <label><input type="radio" name="vz" id="vz-all" value="0"><span>All layers</span></label>
+        </div>
+        <span class="hint">A Kronos program plays up to 16 stereo velocity zones from system 2.0.2 on, 8 before. A key with more layers keeps evenly spread ones. All layers is for other SoundFont players.</span>
+      </div>
+      <div class="opt x7l-only">
+        <span class="label">Velocity sensitivity</span>
+        <div class="slider"><input type="range" id="vel" min="-64" max="63" step="1" value="24" aria-label="Level velocity sensitivity"><output class="num" id="vel-out">+24</output></div>
+        <span class="hint">Element level velocity sensitivity on the MONTAGE (0&#160;=&#160;off).</span>
+      </div>
+    </div>
+    <details class="adv">
+      <summary>Advanced</summary>
+      <div class="opt x7l-only">
+        <span class="label">Loop block</span>
+        <select id="block" class="btn small" aria-label="Loop block in frames">
+          <option value="16" selected>16 frames (MONTAGE M)</option><option value="32">32 frames</option><option value="64">64 frames</option>
+          <option value="128">128 frames</option><option value="256">256 frames</option>
+        </select>
+        <span class="hint">The MONTAGE plays a loop from its exact start to the end of the 16-frame block that holds the loop end, so loop ends are placed on block ends. Only change this for an instrument that plays loops differently.</span>
+      </div>
+      <div class="opt sf2-only" hidden>
+        <span class="label">Sample rate</span>
+        <div class="seg" role="radiogroup" aria-label="Sample rate">
+          <label><input type="radio" name="rate" id="rate-44" value="44100" checked><span>44.1 kHz</span></label>
+          <label><input type="radio" name="rate" id="rate-35" value="35000"><span>35 kHz, as stored</span></label>
+        </div>
+        <span class="hint">The Nord stores its samples at 35&#160;kHz. 44.1&#160;kHz is the usual SoundFont rate. 35&#160;kHz keeps the samples exactly as decoded and makes the file about 20% smaller; use it only with a player that handles any sample rate.</span>
+      </div>
+    </details>
+  </section>
+
+  <section class="cards-wrap" aria-label="Files">
+    <div class="list-head">
+      <span class="label" id="list-label">Example</span>
+      <button class="btn small" id="convert-all" hidden>Convert all</button>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <footer>
+    <span>npno2montage &#183; the .npno format was reverse-engineered from the files themselves (<a class="spec-link" href="FORMAT.pdf" target="_blank" rel="noopener">format specification</a>) &#183; the MONTAGE library writer follows ConvertWithMoss by J&#252;rgen Mo&#223;graber (LGPL-3.0) &#183; the SoundFont writer follows the SoundFont 2.01 specification.</span>
+    <span>Not affiliated with Clavia, Yamaha or Korg. Nord sample libraries are licensed for Nord instruments: keep conversions for your own use.</span>
+    <span id="mode-note"></span>
+  </footer>
+</div>
+<div class="tip" id="tip" role="status" hidden></div>
+
+<script id="npno-core">
+{{CORE}}
+</script>
+<script>
+(function () {
+  'use strict';
+  var TEMPLATES = { one: NPNO.base64ToBytes('{{TPL1}}'), eight: NPNO.base64ToBytes('{{TPL8}}') };
+  var WORKER_GLUE = '\nself.onmessage = function (e) { var m = e.data;' +
+    ' if (m.ping) { self.postMessage({ pong: 1 }); return; }' +
+    ' try { var r = NPNO.renderSample(m.task); var bufs = r.pcm.map(function (a) { return a.buffer; });' +
+    ' self.postMessage({ id: m.id, res: { frames: r.frames, loopStart: r.loopStart, loopLength: r.loopLength, cents: r.cents,' +
+    ' rate: r.rate, clipped: r.clipped, pcm: bufs } }, bufs); }' +
+    ' catch (err) { self.postMessage({ id: m.id, error: String((err && err.message) || err) }); } };\n';
+
+  var hosted = !!(window.claude && typeof window.claude.use === 'function');
+  var downloadsPromise = hosted ? window.claude.use('downloads').catch(function () { return null; }) : Promise.resolve(null);
+  var downloads = null;
+  downloadsPromise.then(function (d) { downloads = d; updateModeNote(); });
+
+  var $ = function (id) { return document.getElementById(id); };
+  var cards = [], busy = false, queue = [], nextId = 1;
+
+  // ------------------------------------------------------------- helpers
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }).replace(/[^\x00-\x7f]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function mb(n) { return (n / 1e6).toFixed(n >= 1e8 ? 0 : 1) + '\u00a0MB'; }
+  function noteY(k) { return ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][k % 12] + (Math.floor(k / 12) - 2); }
+  function secs(ms) { return (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + '\u00a0s'; }
+  function opts() {
+    var sf2 = $('fmt-sf2').checked;
+    return { format: sf2 ? 'sf2' : 'x7l', pedalDown: $('sus-down').checked, noRelease: sf2 || !$('rel-on').checked,
+      releaseDb: Number($('rel-db').value), velSens: Number($('vel').value), loopBlock: Number($('block').value) || 16,
+      maxLayers: $('vz-all').checked ? 0 : ($('vz-8').checked ? 8 : 16), keepRate: $('rate-35').checked };
+  }
+  function updateModeNote() {
+    $('mode-note').textContent = hosted
+      ? (downloads ? 'Saved files come as a .zip with the .X7L or .sf2 inside, because this page can only hand over certain file types. Double-click the zip to unpack it.'
+                   : 'This view cannot save files. Open the page file npno2montage.html directly in your browser instead.')
+      : 'Running as a local page: files are saved directly as .X7L or .sf2 files.';
+  }
+  var FMT_HINT = { x7l: 'A library for the Yamaha MONTAGE and MONTAGE\u00a0M.',
+    sf2: 'A SoundFont 2 file laid out for the Korg Kronos: load it in Disk mode. Other SoundFont players can use it too.' };
+  function applyFormat() {
+    var sf2 = $('fmt-sf2').checked;
+    Array.prototype.forEach.call(document.querySelectorAll('.x7l-only'), function (el) { el.hidden = sf2; });
+    Array.prototype.forEach.call(document.querySelectorAll('.sf2-only'), function (el) { el.hidden = !sf2; });
+    $('fmt-hint').textContent = FMT_HINT[sf2 ? 'sf2' : 'x7l'];
+  }
+  try { if (window.localStorage.getItem('npno2montage.format') === 'sf2') $('fmt-sf2').checked = true; } catch (e) { /* no storage here */ }
+  applyFormat();
+  updateModeNote();
+
+  // ------------------------------------------------------------- keyboard and sample map
+  var BLACK = { 1: 1, 3: 1, 6: 1, 8: 1, 10: 1 };
+  function keyGeom(k) {
+    var w = 0;
+    for (var i = 21; i < k; i++) if (!BLACK[i % 12]) w++;
+    if (!BLACK[k % 12]) return { x: w * 10, w: 10, cx: w * 10 + 5, black: false };
+    return { x: w * 10 - 3.2, w: 6.4, cx: w * 10, black: true };
+  }
+  function keySpan(lo, hi) {
+    var a = keyGeom(Math.max(21, lo)), b = keyGeom(Math.min(108, hi));
+    return { x0: a.black ? a.cx : a.x, x1: b.black ? b.cx : b.x + b.w };
+  }
+  function keyboardSvg(zones, undampedFrom, example) {
+    var W = 520, ZH = 20, KY = 24, KH = 46, H = KY + KH + 2, s = [];
+    s.push('<svg viewBox="-1 -1 ' + (W + 2) + ' ' + (H + 2) + '" role="img" aria-label="' + (example ? 'Example key map' : 'Key map') + ': ' + zones.length + ' zones">');
+    zones.forEach(function (z, i) {
+      if (z.keyHi < 21 || z.keyLo > 108) return;
+      var sp = keySpan(z.keyLo, z.keyHi);
+      if (sp.x1 <= sp.x0) return;
+      s.push('<rect x="' + (sp.x0 + 0.4).toFixed(1) + '" y="0" width="' + (sp.x1 - sp.x0 - 0.8).toFixed(1) + '" height="' + ZH + '" rx="2" style="fill:var(--' + (i % 2 ? 'zone-b' : 'zone-a') + ')"/>');
+      if (sp.x1 - sp.x0 >= 9) s.push('<text x="' + ((sp.x0 + sp.x1) / 2).toFixed(1) + '" y="13.5" text-anchor="middle" font-size="8.5" style="font-family:var(--font-mono);fill:var(--zone-ink)">' + z.layers + '</text>');
+    });
+    for (var k = 21; k <= 108; k++) { var g = keyGeom(k); if (!g.black) s.push('<rect x="' + g.x + '" y="' + KY + '" width="10" height="' + KH + '" style="fill:var(--key-white);stroke:var(--key-line);stroke-width:0.6"/>'); }
+    if (undampedFrom && undampedFrom <= 108) {
+      var u = keyGeom(undampedFrom), ux = u.black ? u.cx : u.x;
+      s.push('<rect x="' + ux.toFixed(1) + '" y="' + KY + '" width="' + (W - ux).toFixed(1) + '" height="' + KH + '" style="fill:var(--undamped)"/>');
+    }
+    for (k = 21; k <= 108; k++) { g = keyGeom(k); if (g.black) s.push('<rect x="' + g.x.toFixed(1) + '" y="' + KY + '" width="' + g.w + '" height="' + (KH * 0.62).toFixed(1) + '" rx="0.8" style="fill:var(--key-black)"/>'); }
+    zones.forEach(function (z) {
+      if (z.root < 21 || z.root > 108) return;
+      var g = keyGeom(z.root);
+      s.push('<circle cx="' + g.cx.toFixed(1) + '" cy="' + (g.black ? KY + KH * 0.62 - 4 : KY + KH - 5) + '" r="2.1" style="fill:var(--dot)"/>');
+    });
+    s.push('</svg>');
+    return s.join('');
+  }
+
+  var SET_DEF = [
+    { type: 0, key: 'up', label: 'Notes, pedal up', color: 'var(--set-up)' },
+    { type: 1, key: 'down', label: 'Notes, pedal down', color: 'var(--set-down)' },
+    { type: 2, key: 'rel', label: 'Key-release samples', color: 'var(--set-rel)' }
+  ];
+  var MAP_H = 46;
+  /** One panel: every sample of a set as a block over its keys (x) and velocity range (y, 127 on top). */
+  function mapSvg(set, cardId) {
+    var s = ['<svg class="map" viewBox="-1 0 522 ' + MAP_H + '" role="img" aria-label="' + esc(set.def.label) + ': ' + set.samples.length + ' samples by key and velocity">'];
+    set.samples.forEach(function (x) {
+      if (x.zone.keyHi < 21 || x.zone.keyLo > 108) return;
+      var sp = keySpan(x.zone.keyLo, x.zone.keyHi), L = x.layer;
+      var y0 = (127 - L.velHi) / 127 * MAP_H, y1 = (128 - L.velLo) / 127 * MAP_H;
+      var w = sp.x1 - sp.x0 - 1.2, h = Math.max(0.6, y1 - y0 - 1.2);
+      if (w <= 0) return;
+      s.push('<rect class="s' + (x.included ? '' : ' off') + '" data-k="' + cardId + ':' + x.n + '" x="' + (sp.x0 + 0.6).toFixed(1) + '" y="' + (y0 + 0.6).toFixed(2) +
+        '" width="' + w.toFixed(1) + '" height="' + h.toFixed(2) + '" rx="0.8" style="fill:' + set.def.color + '"/>');
+    });
+    s.push('</svg>');
+    return s.join('');
+  }
+
+  // ------------------------------------------------------------- model of one file
+  function fmtDb(v) { return (v > 0.05 ? '+' : (v < -0.05 ? '\u2212' : '')) + Math.abs(v).toFixed(1) + '\u00a0dB'; }
+  function fmtCents(v) { return (v > 0 ? '+' : (v < 0 ? '\u2212' : '')) + Math.abs(v) + '\u00a0c'; }
+  function fmtSec(v) { return v.toFixed(v < 10 ? 1 : 0) + '\u00a0s'; }
+  function fmtDur(v) { return v < 90 ? Math.round(v) + '\u00a0s' : (v / 60).toFixed(1) + '\u00a0min'; }
+  function span(a, b, f) { return a === b ? f(a) : f(a) + '\u2009\u2013\u2009' + f(b); }
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+
+  function zonesForMap(inst, o) {
+    var nt = o.pedalDown ? 1 : 0;
+    return inst.zones.map(function (z) {
+      var L = z.layers[nt] || z.layers[0] || [];
+      return { keyLo: z.keyLo, keyHi: z.keyHi, root: z.root, layers: L.length };
+    }).filter(function (z) { return z.layers > 0; });
+  }
+
+  function buildModel(c, o) {
+    var f = c.f, sf2 = o.format === 'sf2', pl = sf2 ? NPNO.planSf2(f, c.file.name, o) : NPNO.plan(f, c.file.name, o);
+    var inst = pl.inst, inc = {}, list = [], bandsOf = {};
+    pl.order.forEach(function (s) { inc[s.layer.record] = 1; });
+    if (sf2) pl.zones.forEach(function (zz) {          // velocity range each sample plays in the SoundFont
+      zz.bandLayer.forEach(function (j, b) {
+        var rec = zz.layers[j].record, bd = pl.bands[b], v = bandsOf[rec];
+        bandsOf[rec] = v ? [Math.min(v[0], bd[0]), Math.max(v[1], bd[1])] : [bd[0], bd[1]];
+      });
+    });
+    var sets = SET_DEF.map(function (d) {
+      var set = { def: d, samples: [], zones: 0, lmin: 99, lmax: 0, dur: 0, looped: 0, loopMin: Infinity, loopMax: 0, inc: 0 };
+      inst.zones.forEach(function (z) {
+        var L = z.layers[d.type];
+        if (!L || !L.length) return;
+        set.zones++; set.lmin = Math.min(set.lmin, L.length); set.lmax = Math.max(set.lmax, L.length);
+        L.forEach(function (lay, j) {
+          var x = { n: list.length, set: set, zone: z, layer: lay, index: j, count: L.length, secs: lay.frames / NPNO.SAMPLE_RATE, included: !!inc[lay.record],
+            sf2Vel: bandsOf[lay.record] || null };
+          list.push(x); set.samples.push(x); set.dur += x.secs;
+          if (lay.loopLength) { set.looped++; set.loopMin = Math.min(set.loopMin, lay.loopLength); set.loopMax = Math.max(set.loopMax, lay.loopLength); }
+          if (x.included) set.inc++;
+        });
+      });
+      return set;
+    }).filter(function (s) { return s.samples.length; });
+    var zs = zonesForMap(inst, o), lmin = 99, lmax = 0, keyLo = 127, keyHi = 0, tmin = 999, tmax = -999, gmin = 99, gmax = -99, dur = 0, est = 4096, waves = 0;
+    zs.forEach(function (z) { lmin = Math.min(lmin, z.layers); lmax = Math.max(lmax, z.layers); keyLo = Math.min(keyLo, Math.max(21, z.keyLo)); keyHi = Math.max(keyHi, Math.min(108, z.keyHi)); });
+    inst.zones.forEach(function (z) { if (Object.keys(z.layers).length) { tmin = Math.min(tmin, z.tuneCents); tmax = Math.max(tmax, z.tuneCents); } });
+    list.forEach(function (x) { gmin = Math.min(gmin, x.layer.gainDb); gmax = Math.max(gmax, x.layer.gainDb); if (x.included) dur += x.secs; });
+    if (sf2) est = NPNO.predictSf2Size(pl, f, o.keepRate);
+    else {
+      pl.order.forEach(function (s) { est += NPNO.predictFrames(s.layer, o.loopBlock) * 2 * f.channels + 4 * f.channels + 64 * f.channels; });
+      pl.parts.forEach(function (p) { waves += p.length; });
+    }
+    return { name: pl.name, version: f.version, category: NPNO.CATEGORIES[f.category] || 'Unknown', channels: f.channels, sf2: sf2,
+      bands: sf2 ? pl.n : 0, keepRate: sf2 && o.keepRate,
+      sets: sets, list: list, zones: zs, undamped: pl.splitKey, keyLo: keyLo, keyHi: keyHi, converted: pl.order.length, records: f.nrec,
+      layerRange: span(lmin, lmax, String) + ' per zone', estimate: est, waves: waves, parts: sf2 ? 0 : pl.parts.length,
+      tmin: tmin, tmax: tmax, gmin: gmin, gmax: gmax, dur: dur, fileSize: c.file.size, displayName: f.displayName, pedalDown: o.pedalDown };
+  }
+
+  function exampleModel(sf2) {
+    var zones = [], k = 21, i = 0, list = [];
+    while (k <= 108) {
+      var n = k < 40 ? 3 : (k < 90 ? 2 : 3), hi = Math.min(108, k + n - 1);
+      zones.push({ keyLo: k, keyHi: hi, root: Math.min(hi, k + 1), tuneCents: 0, nl: k < 89 ? (i % 3 ? 5 : 6) : 3 });
+      k = hi + 1; i++;
+    }
+    function layers(nl, secs, loop, g0) {
+      var out = [];
+      for (var j = 0; j < nl; j++) {
+        var hiV = j === 0 ? 127 : Math.round(127 - j * 126 / nl), loV = j === nl - 1 ? 1 : Math.round(128 - (j + 1) * 126 / nl);
+        out.push({ velLo: loV, velHi: hiV, gainDb: g0 - 4 * j, frames: Math.round(secs * 35000),
+          loopStart: loop ? Math.round(secs * 0.7 * 35000) : null, loopLength: loop ? Math.round(secs * 0.25 * 35000) : null });
+      }
+      return out;
+    }
+    var sets = [SET_DEF[0], SET_DEF[2]].map(function (d) {
+      var set = { def: d, samples: [], zones: 0, lmin: 99, lmax: 0, dur: 0, looped: 0, loopMin: Infinity, loopMax: 0, inc: 0 };
+      zones.forEach(function (z) {
+        if (d.type === 2 && z.keyLo >= 89) return;
+        var L = d.type === 0 ? layers(z.nl, 7 - 5 * (z.root - 21) / 87, true, 0) : layers(3, 0.6, false, -10);
+        set.zones++; set.lmin = Math.min(set.lmin, L.length); set.lmax = Math.max(set.lmax, L.length);
+        L.forEach(function (lay, j) {
+          var x = { n: list.length, set: set, zone: z, layer: lay, index: j, count: L.length, secs: lay.frames / 35000, included: !(sf2 && d.type === 2),
+            sf2Vel: sf2 && d.type === 0 ? [lay.velLo, lay.velHi] : null };
+          list.push(x); set.samples.push(x); set.dur += x.secs;
+          if (x.included) set.inc++;
+          if (lay.loopLength) { set.looped++; set.loopMin = Math.min(set.loopMin, lay.loopLength); set.loopMax = Math.max(set.loopMax, lay.loopLength); }
+        });
+      });
+      return set;
+    });
+    return { example: true, name: 'White Grand Sml', version: 630, category: 'Grand', channels: 2, sets: sets, list: list,
+      sf2: !!sf2, bands: 6, keepRate: false,
+      zones: zones.map(function (z) { return { keyLo: z.keyLo, keyHi: z.keyHi, root: z.root, layers: z.nl }; }), undamped: 89,
+      keyLo: 21, keyHi: 108, converted: list.filter(function (x) { return x.included; }).length, records: list.length,
+      layerRange: '3\u2009\u2013\u20096 per zone', estimate: sf2 ? 236e6 : 317e6, waves: 6, parts: 1,
+      tmin: -9, tmax: 6, gmin: -20, gmax: 0, dur: 1910, fileSize: 77e6, displayName: 'White Grand#Stw B     Sml', pedalDown: false };
+  }
+
+  function setStatus(set, m, o) {
+    var t = set.def.type, n = set.samples.length;
+    if (set.inc === n) return { cls: 'ok', text: 'Converted' };
+    if (set.inc === 0) {
+      if (t === 1) return { cls: '', text: 'Not converted: choose Pedal down' };
+      if (t === 2) return { cls: '', text: m.sf2 ? 'Not converted: a SoundFont has no key-release samples' : 'Not converted: release noises are off' };
+      return { cls: '', text: 'Not converted with these settings' };
+    }
+    return { cls: 'ok', text: set.inc + ' of ' + n + ' converted' + (t === 0 && o.pedalDown ? ' (keys without a pedal-down sample)'
+      : (m.sf2 ? ' (' + plural(m.bands, 'velocity zone') + ')' : '')) };
+  }
+
+  function contentsTable(m, o) {
+    var sf2 = m.sf2, target = sf2 ? 'In the SoundFont' : 'On the MONTAGE';
+    var rows = [['Name', esc(m.displayName), esc((sf2 ? 'Preset name ' : 'Performance name ') + m.name)]];
+    m.sets.forEach(function (set) {
+      var st = setStatus(set, m, o);
+      rows.push(['<i class="sw" style="background:' + set.def.color + '"></i>' + esc(set.def.label),
+        esc(plural(set.samples.length, 'sample') + ' in ' + plural(set.zones, 'zone') + ', ' + span(set.lmin, set.lmax, String) + (set.lmax === 1 ? ' layer' : ' layers') +
+          ', ' + fmtDur(set.dur) + ' of audio, ' + (set.looped ? (set.looped === set.samples.length ? 'all looped' : set.looped + ' looped') : 'one-shots')),
+        '<span class="st ' + st.cls + '">' + esc(st.text) + '</span>']);
+    });
+    var loopSets = m.sets.filter(function (s) { return s.looped; });
+    var lmin = Math.min.apply(null, loopSets.map(function (s) { return s.loopMin; })), lmax = Math.max.apply(null, loopSets.map(function (s) { return s.loopMax; }));
+    rows.push(['Key map', esc(plural(m.zones.length, 'zone') + ' from ' + noteY(m.keyLo) + ' to ' + noteY(m.keyHi) + (m.undamped <= 108 ? ', no dampers from ' + noteY(m.undamped) : '')),
+      esc(sf2 ? 'Instrument zone key ranges and root keys' : 'Keybank key ranges and root keys')]);
+    rows.push(['Velocity layers', esc(m.layerRange + ' (loudest layer first)'),
+      esc(sf2 ? plural(m.bands, 'velocity zone') + ', the same on every key: one instrument each' : 'Keybank velocity ranges')]);
+    rows.push(['Tuning', esc('Per-zone corrections ' + span(m.tmin, m.tmax, fmtCents)), esc(sf2 ? 'Instrument zone fine tune' : 'Keybank fine tune')]);
+    rows.push(['Levels', esc('Per-sample level ' + span(m.gmin, m.gmax, fmtDb)), esc(sf2 ? 'Instrument zone attenuation, 0.1\u00a0dB steps' : 'Keybank level, 0.375\u00a0dB steps')]);
+    if (loopSets.length) rows.push(['Sustain loops', esc('Loops of ' + span(lmin / 35000, lmax / 35000, fmtSec)), esc(sf2 ? 'Sample loops' : 'Loop ends on 16-frame block ends')]);
+    rows.push(['Audio', esc((m.channels === 2 ? 'Stereo' : 'Mono') + ', 35\u00a0kHz, lossless block code'),
+      esc(sf2 && m.keepRate ? 'Decoded, kept at 35\u00a0kHz, 16 bit' : 'Decoded and resampled to 44.1\u00a0kHz, 16 bit')]);
+    if (sf2) rows.push(['Engine settings', esc('Decay tables, damper times and other per-key parameters'),
+      'The decay before the loop is applied to the samples; the volume envelope takes the decay while a sample loops and the damper time as the release. The rest is not converted (<a class="spec-link" href="FORMAT.pdf" target="_blank" rel="noopener">format specification</a>)']);
+    else rows.push(['Engine settings', esc('Decay tables, damper times and other per-key parameters'), 'The decay before the loop is applied to the samples; the rest has no direct MONTAGE equivalent (<a class="spec-link" href="FORMAT.pdf" target="_blank" rel="noopener">format specification</a>)']);
+    return '<div class="contents"><table><thead><tr><th>In the file</th><th></th><th>' + target + '</th></tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr><th scope="row">' + r[0] + '</th><td>' + r[1] + '</td><td data-pre="' + target + ': ">' + r[2] + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  }
+
+  function sampleRows(m) {
+    return m.list.map(function (x) {
+      var L = x.layer, z = x.zone;
+      return '<tr' + (x.included ? '' : ' class="off"') + '><td><i class="sw" style="background:' + x.set.def.color + '"></i>' + esc(x.set.def.label) + '</td><td>' + noteY(z.root) + '</td><td>' +
+        esc(noteY(Math.max(21, z.keyLo)) + '\u2013' + noteY(Math.min(108, z.keyHi))) + '</td><td>' + L.velLo + '\u2013' + L.velHi + '</td><td>' + (x.index + 1) + '/' + x.count + '</td><td>' +
+        esc(fmtSec(x.secs)) + '</td><td>' + (L.loopLength ? esc(fmtSec(L.loopStart / 35000) + ' + ' + fmtSec(L.loopLength / 35000)) : 'one-shot') + '</td><td>' + esc(fmtDb(L.gainDb)) + '</td><td>' + (x.included ? 'yes' : 'no') + '</td></tr>';
+    }).join('');
+  }
+
+  // ------------------------------------------------------------- cards
+  function cardShell(c) {
+    var el = document.createElement('article');
+    el.className = 'card' + (c.example ? ' example' : '');
+    c.el = el;
+    $('cards').appendChild(el);
+    return el;
+  }
+  function renderCard(c) {
+    var o = opts(), el = c.el, h = [];
+    if (c.error && !c.f) {
+      el.innerHTML = '<div class="card-head"><h3>' + esc(c.file.name) + '</h3></div><p class="status err">' + esc(c.error) + '</p>' +
+        '<div class="actions"><button class="btn small" data-act="remove">Remove</button></div>';
+      return;
+    }
+    var m = null, planError = null;
+    if (c.example) m = c.model;
+    else { try { m = buildModel(c, o); } catch (e) { planError = e.message || String(e); } }
+    c.model = m;
+    var id = c.example ? 'ex' : String(c.id);
+    h.push('<div class="card-head"><h3>' + esc(m ? m.name : c.file.name) + '</h3><div class="chips">');
+    if (c.example) h.push('<span class="chip accent">Example</span>');
+    if (m) {
+      h.push('<span class="chip">v' + (m.version / 100).toFixed(1) + '</span><span class="chip">' + esc(m.category) + '</span><span class="chip">' + (m.channels === 2 ? 'Stereo' : 'Mono') + '</span>');
+      h.push('<span class="chip">' + esc(mb(m.fileSize)) + ' file</span>');
+    }
+    h.push('</div></div>');
+    if (m) {
+      h.push('<div class="kbd"><div class="kbd-inner">' + keyboardSvg(m.zones, m.undamped, c.example));
+      m.sets.forEach(function (set) {
+        var st = setStatus(set, m, o);
+        h.push('<div class="map-label' + (set.inc ? '' : ' off') + '"><i class="sw" style="background:' + set.def.color + '"></i><b>' + esc(set.def.label) + '</b><span>' +
+          esc(plural(set.samples.length, 'sample') + ', ' + span(set.lmin, set.lmax, String) + (set.lmax === 1 ? ' layer' : ' layers') + ' \u00b7 ' + st.text) + '</span></div>');
+        h.push(mapSvg(set, id));
+      });
+      h.push('</div></div>');
+      h.push('<div class="legend"><span><i style="background:var(--zone-a)"></i>Zone, with its number of velocity layers</span><span><i style="background:var(--dot);border-radius:50%"></i>Sampled key</span>' +
+        (m.undamped <= 108 ? '<span><i style="background:var(--undamped)"></i>No dampers from ' + noteY(m.undamped) + '</span>' : '') +
+        '<span>Each block is one sample: width = the keys it plays, height = its velocity range (127 at the top). Faded blocks are not converted with these settings.</span></div>');
+      h.push('<div class="stats">' +
+        stat('Converts', m.converted + ' of ' + plural(m.records, 'sample')) +
+        stat('Zones', m.zones.length + ' (' + noteY(m.keyLo) + '\u2013' + noteY(m.keyHi) + ')') +
+        stat('Layers', m.layerRange) +
+        stat('Audio', fmtDur(m.dur)) +
+        stat(m.sf2 ? 'SoundFont' : 'Library', '\u2248\u00a0' + mb(m.estimate)) +
+        stat('Layout', m.sf2 ? plural(m.bands, 'velocity zone') : plural(m.waves, 'waveform') + ', ' + plural(m.parts, 'part')) + '</div>');
+      h.push(contentsTable(m, o));
+      h.push('<details class="samples"><summary>All ' + m.list.length + ' samples</summary><div class="table-wrap"></div></details>');
+    }
+    if (c.example) {
+      h.push('<p class="status">This is what a piano looks like here. Drop your own .npno files above to see their layout and convert them.</p>');
+    } else {
+      h.push('<div class="actions">');
+      if (c.status === 'ready' || c.status === 'error') h.push('<button class="btn primary" data-act="convert"' + (m ? '' : ' disabled') + '>Convert</button>');
+      if (c.status === 'queued') h.push('<button class="btn" disabled>Queued</button>');
+      if (c.status === 'done') h.push('<button class="btn primary" data-act="save">Save ' + esc(c.saveName) + '</button>');
+      if (c.status === 'done' || c.status === 'ready' || c.status === 'error') h.push('<button class="btn small" data-act="remove">Remove</button>');
+      h.push('<div class="progress"' + (c.status === 'working' ? '' : ' hidden') + '><div class="bar"><div></div></div></div>');
+      if (planError) h.push('<span class="status err">' + esc(planError) + '</span>');
+      else h.push('<span class="status' + (c.statusClass ? ' ' + c.statusClass : '') + '">' + esc(c.statusText || '') + '</span>');
+      h.push('</div>');
+    }
+    el.innerHTML = h.join('');
+  }
+  function stat(k, v) { return '<div class="stat"><span class="label">' + k + '</span><span class="v">' + esc(v) + '</span></div>'; }
+
+  function exampleCard() {
+    var c = { example: true, model: exampleModel(opts().format === 'sf2') };
+    cardShell(c); renderCard(c);
+    return c;
+  }
+  var example = exampleCard();
+
+  // ------------------------------------------------------------- sample tooltip and table
+  var tip = $('tip');
+  function sampleAt(key) {
+    var p = key.split(':'), c = p[0] === 'ex' ? example : cards.filter(function (x) { return String(x.id) === p[0]; })[0];
+    return c && c.model ? c.model.list[Number(p[1])] : null;
+  }
+  function showTip(e, x) {
+    var L = x.layer, z = x.zone;
+    tip.textContent = '';
+    var lines = [
+      ['strong', 'Velocity ' + L.velLo + '\u2013' + L.velHi + ' \u00b7 layer ' + (x.index + 1) + ' of ' + x.count],
+      ['', x.set.def.label + ' \u00b7 keys ' + noteY(Math.max(21, z.keyLo)) + '\u2013' + noteY(Math.min(108, z.keyHi)) + ', sampled at ' + noteY(z.root)],
+      ['', fmtSec(x.secs) + (L.loopLength ? ', loop from ' + fmtSec(L.loopStart / 35000) + ' (' + fmtSec(L.loopLength / 35000) + ')' : ', one-shot') + ' \u00b7 level ' + fmtDb(L.gainDb)],
+      ['muted', x.included ? (x.sf2Vel ? 'Converted: plays velocity ' + Math.max(1, x.sf2Vel[0]) + '\u2013' + x.sf2Vel[1] + ' in the SoundFont' : 'Converted') : 'Not converted with these settings']
+    ];
+    lines.forEach(function (l) { var d = document.createElement('div'); if (l[0]) d.className = l[0]; d.textContent = l[1]; tip.appendChild(d); });
+    tip.hidden = false;
+    var r = tip.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var x0 = Math.min(vw - r.width - 8, e.clientX + 14), y0 = e.clientY + 16;
+    if (y0 + r.height > vh - 8) y0 = e.clientY - r.height - 12;
+    tip.style.left = Math.max(8, x0) + 'px'; tip.style.top = Math.max(8, y0) + 'px';
+  }
+  function onPointer(e) {
+    var t = e.target.closest && e.target.closest('rect.s');
+    if (!t) { tip.hidden = true; return; }
+    var x = sampleAt(t.getAttribute('data-k'));
+    if (x) showTip(e, x); else tip.hidden = true;
+  }
+  $('cards').addEventListener('pointermove', onPointer);
+  $('cards').addEventListener('pointerdown', onPointer);
+  $('cards').addEventListener('pointerleave', function () { tip.hidden = true; });
+  document.addEventListener('scroll', function () { tip.hidden = true; }, true);
+  $('cards').addEventListener('toggle', function (e) {
+    var d = e.target;
+    if (!d.classList || !d.classList.contains('samples') || !d.open) return;
+    var wrap = d.querySelector('.table-wrap');
+    if (wrap.firstChild) return;
+    var el = d.closest('.card'), c = el === (example && example.el) ? example : cards.filter(function (x) { return x.el === el; })[0];
+    if (!c || !c.model) return;
+    wrap.innerHTML = '<table><thead><tr><th>Set</th><th>Root</th><th>Keys</th><th>Velocity</th><th>Layer</th><th>Length</th><th>Loop (start + length)</th><th>Level</th><th>Converted</th></tr></thead><tbody>' +
+      sampleRows(c.model) + '</tbody></table>';
+  }, true);
+
+  function addFiles(list) {
+    if (example) { example.el.remove(); example = null; }
+    Array.prototype.forEach.call(list, function (file) {
+      var c = { id: nextId++, file: file, status: 'ready', statusText: '' };
+      cards.push(c); cardShell(c);
+      if (!/\.npno$/i.test(file.name)) { c.error = 'Not a .npno file.'; renderCard(c); return; }
+      readHeader(file).then(function (f) { c.f = f; renderCard(c); refreshHead(); })
+        .catch(function (e) { c.error = e.message || String(e); renderCard(c); });
+    });
+    refreshHead();
+  }
+  function refreshHead() {
+    var n = cards.length;
+    $('list-label').textContent = n ? n + (n === 1 ? ' file' : ' files') : 'Example';
+    $('convert-all').hidden = cards.filter(function (c) { return c.f && (c.status === 'ready' || c.status === 'error'); }).length < 2;
+  }
+  function readHeader(file) {
+    return file.slice(0, 0x800).arrayBuffer().then(function (b) {
+      var u = new Uint8Array(b), R = -1;
+      for (var i = 0; i < u.length - 4; i++) if (u[i] === 0x43 && u[i + 1] === 0x4E && u[i + 2] === 0x53 && u[i + 3] === 0x50) { R = i; break; }
+      if (u.length < 0x800 || R < 0) throw new Error('This is not a Nord Piano Library file (.npno).');
+      var nrec = (u[R + 0x620] << 8) | u[R + 0x621];
+      return file.slice(0, R + 0x732 + nrec * 118).arrayBuffer();
+    }).then(function (b) { return NPNO.parseNpno(new Uint8Array(b)); });
+  }
+
+  // ------------------------------------------------------------- workers
+  var pool = null;
+  function getPool() {
+    if (pool) return pool;
+    pool = new Promise(function (resolve) {
+      var n = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1)), workers = [], answered = 0, done = false, url;
+      function finish() { if (!done) { done = true; resolve(workers); } }
+      try { url = URL.createObjectURL(new Blob([$('npno-core').textContent, WORKER_GLUE], { type: 'text/javascript' })); }
+      catch (e) { finish(); return; }
+      setTimeout(finish, 5000);
+      for (var i = 0; i < n; i++) {
+        try {
+          var w = new Worker(url);
+          w.onmessage = function (e) { if (e.data && e.data.pong) workers.push(this); if (++answered === n) finish(); };
+          w.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); if (++answered === n) finish(); };
+          w.postMessage({ ping: 1 });
+        } catch (e) { if (++answered === n) finish(); }
+      }
+    });
+    return pool;
+  }
+
+  /** taskOpts: { block, keepRate, seam } */
+  function renderAll(f, bytes, pl, taskOpts, onProgress) {
+    return getPool().then(function (workers) {
+      var n = pl.order.length, results = new Array(n), next = 0, done = 0, failed = false;
+      return new Promise(function (resolve, reject) {
+        function store(i, r) {
+          r.channels = r.pcm.map(function (b) { var buf = b instanceof ArrayBuffer ? b : b.buffer; return { part: new Blob([buf]), size: buf.byteLength }; });
+          delete r.pcm;
+          results[i] = r; done++;
+          onProgress(done, n);
+          if (done === n) resolve(results);
+        }
+        function fail(e) { if (!failed) { failed = true; reject(e instanceof Error ? e : new Error(String(e))); } }
+        function feed(w) {
+          if (failed || next >= n) return;
+          var i = next++, task;
+          try { task = NPNO.makeTask(f, bytes, pl.order[i], taskOpts.block, taskOpts); } catch (e) { fail(e); return; }
+          w.postMessage({ id: i, task: task }, [task.data.buffer]);
+        }
+        if (workers.length) {
+          workers.forEach(function (w) {
+            w.onmessage = function (e) {
+              var m = e.data;
+              if (failed || m.pong) return;
+              if (m.error) { fail(new Error(m.error)); return; }
+              store(m.id, m.res);
+              feed(w);
+            };
+            w.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); fail(new Error((e && e.message) || 'A worker stopped.')); };
+          });
+          for (var p = 0; p < 2; p++) workers.forEach(feed);
+        } else {
+          (function step() {
+            if (failed) return;
+            var t0 = Date.now();
+            while (next < n && Date.now() - t0 < 60) {
+              var i = next++;
+              try { store(i, NPNO.renderSample(NPNO.makeTask(f, bytes, pl.order[i], taskOpts.block, taskOpts))); } catch (e) { fail(e); return; }
+            }
+            if (next < n) setTimeout(step, 0);
+          })();
+        }
+      });
+    });
+  }
+
+  // ------------------------------------------------------------- convert / save
+  function setProgress(c, frac, text, cls) {
+    c.statusText = text; c.statusClass = cls || '';
+    var bar = c.el.querySelector('.bar > div'), st = c.el.querySelector('.status'), pg = c.el.querySelector('.progress');
+    if (pg) pg.hidden = c.status !== 'working';
+    if (bar) bar.style.width = Math.round(frac * 100) + '%';
+    if (st) { st.textContent = text; st.className = 'status' + (cls ? ' ' + cls : ''); }
+  }
+  function enqueue(c) {
+    if (!c.f || c.status === 'working' || c.status === 'queued') return;
+    c.status = 'queued'; c.statusText = ''; c.result = null; renderCard(c); refreshHead();
+    queue.push(c); pump();
+  }
+  function pump() {
+    if (busy || !queue.length) return;
+    var c = queue.shift();
+    busy = true;
+    convert(c).then(function () { busy = false; pump(); }, function () { busy = false; pump(); });
+  }
+  function convert(c) {
+    var o = opts(), sf2 = o.format === 'sf2', t0 = Date.now(), pl;
+    var verb = sf2 && o.keepRate ? 'Decoding ' : 'Decoding and resampling ';
+    c.status = 'working'; renderCard(c);
+    setProgress(c, 0, 'Reading the file\u2026');
+    return c.file.arrayBuffer().then(function (buf) {
+      var bytes = new Uint8Array(buf), f = NPNO.parseNpno(bytes);
+      pl = sf2 ? NPNO.planSf2(f, c.file.name, o) : NPNO.plan(f, c.file.name, o);
+      setProgress(c, 0.02, verb + '0 of ' + pl.order.length + ' samples');
+      var taskOpts = sf2 ? { block: 1, keepRate: o.keepRate, seam: true } : { block: o.loopBlock };
+      return renderAll(f, bytes, pl, taskOpts, function (d, n) {
+        setProgress(c, 0.02 + 0.9 * d / n, verb + d + ' of ' + n + ' samples');
+      }).then(function (results) {
+        setProgress(c, 0.93, sf2 ? 'Building the SoundFont\u2026' : 'Building the library\u2026');
+        var out = sf2 ? NPNO.assembleSf2(pl, f, results, c.file.name) : NPNO.assemble(pl, f, results, o, TEMPLATES);
+        var blob = new Blob(out.parts, { type: 'application/octet-stream' });
+        if (blob.size !== out.size) throw new Error('Internal size check failed (' + blob.size + ' vs ' + out.size + ').');
+        c.result = { blob: blob, size: out.size, waves: out.waveforms, bands: out.bands, clipped: out.clipped,
+          name: pl.name.replace(/[\/\\:]/g, '-'), ext: sf2 ? '.sf2' : '.X7L' };
+        return downloadsPromise.then(function (dl) {
+          if (!dl) return null;
+          setProgress(c, 0.96, 'Packing the zip\u2026');
+          return zipBlob(blob, c.result.name + c.result.ext, function (fr) { setProgress(c, 0.96 + 0.04 * fr, 'Packing the zip\u2026'); });
+        });
+      });
+    }).then(function (zip) {
+      c.result.zip = zip;
+      c.saveName = c.result.name + (zip ? '.zip' : c.result.ext);
+      c.status = 'done';
+      c.statusText = 'Ready: ' + mb(c.result.size) + ', ' + (sf2 ? plural(c.result.bands, 'velocity zone') : plural(c.result.waves, 'waveform')) +
+        ', ' + secs(Date.now() - t0) + (c.result.clipped ? ' (' + c.result.clipped + ' sample values clipped)' : '');
+      c.statusClass = 'ok';
+      renderCard(c); refreshHead();
+    }, function (e) {
+      c.status = 'error'; c.statusText = e.message || String(e); c.statusClass = 'err';
+      renderCard(c); refreshHead();
+      throw e;
+    });
+  }
+  function zipBlob(blob, name, onProgress) {
+    var reader = blob.stream().getReader(), crc = 0, seen = 0;
+    return (function pumpRead() {
+      return reader.read().then(function (r) {
+        if (r.done) {
+          var z = NPNO.zipWrap(name, blob.size, crc);
+          return new Blob([z.head, blob, z.tail], { type: 'application/zip' });
+        }
+        crc = NPNO.crc32Update(crc, r.value); seen += r.value.length;
+        onProgress(seen / blob.size);
+        return pumpRead();
+      });
+    })();
+  }
+  function save(blob, zip, name, statusFn) {
+    var sf2 = /\.sf2$/i.test(name);
+    if (downloads && zip) {
+      return downloads.save({ filename: name.replace(/\.(X7L|sf2)$/i, '') + '.zip', data: zip }).then(function () {
+        statusFn(sf2 ? 'Saved. Unzip it, then load the .sf2 on the Kronos in Disk mode.' : 'Saved. Unzip it, then load the .X7L on the MONTAGE.', 'ok'); },
+        function (e) {
+          var code = e && e.code;
+          if (code === 'declined') statusFn('Not saved.', '');
+          else if (code === 'rate_limited') statusFn('Another save is still open; try again in a moment.', 'warn');
+          else statusFn('Saving is not available here (' + (code || 'error') + ').', 'err');
+        });
+    }
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
+    statusFn('Saved to your downloads folder.', 'ok');
+    return Promise.resolve();
+  }
+
+  // ------------------------------------------------------------- events
+  $('cards').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-act]');
+    if (!b) return;
+    var el = b.closest('.card'), c = cards.filter(function (x) { return x.el === el; })[0];
+    if (!c) return;
+    var act = b.getAttribute('data-act');
+    if (act === 'convert') enqueue(c);
+    else if (act === 'remove') { el.remove(); cards.splice(cards.indexOf(c), 1); refreshHead(); if (!cards.length) example = exampleCard(); }
+    else if (act === 'save' && c.result) {
+      b.disabled = true;
+      save(c.result.blob, c.result.zip, c.result.name + c.result.ext, function (t, cls) {
+        b.disabled = false;
+        var st = el.querySelector('.status'); st.textContent = t; st.className = 'status' + (cls ? ' ' + cls : '');
+      });
+    }
+  });
+  $('convert-all').addEventListener('click', function () { cards.forEach(function (c) { if (c.f && (c.status === 'ready' || c.status === 'error')) enqueue(c); }); });
+  $('pick').addEventListener('change', function (e) { if (e.target.files.length) addFiles(e.target.files); e.target.value = ''; });
+  var drop = $('drop');
+  ['dragenter', 'dragover'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+  drop.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+  document.addEventListener('dragover', function (e) { e.preventDefault(); });
+  document.addEventListener('drop', function (e) { e.preventDefault(); if (!drop.contains(e.target) && e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+
+  function optChanged() {
+    applyFormat();
+    try { window.localStorage.setItem('npno2montage.format', $('fmt-sf2').checked ? 'sf2' : 'x7l'); } catch (e) { /* no storage here */ }
+    $('rel-db-out').textContent = (Number($('rel-db').value) > 0 ? '+' : '') + $('rel-db').value + ' dB';
+    $('vel-out').textContent = (Number($('vel').value) > 0 ? '+' : '') + $('vel').value;
+    $('rel-db').disabled = !$('rel-on').checked;
+    if (example) { example.model = exampleModel(opts().format === 'sf2'); renderCard(example); }
+    cards.forEach(function (c) {
+      if (!c.f) return;
+      if (c.status === 'done') { c.status = 'ready'; c.result = null; c.statusText = 'Settings changed: convert again.'; c.statusClass = 'warn'; }
+      if (c.status !== 'working' && c.status !== 'queued') renderCard(c);
+    });
+    refreshHead();
+  }
+  ['fmt-x7l', 'fmt-sf2', 'sus-up', 'sus-down', 'rel-on', 'block', 'vz-16', 'vz-8', 'vz-all', 'rate-44', 'rate-35'].forEach(function (id) { $(id).addEventListener('change', optChanged); });
+  ['rel-db', 'vel'].forEach(function (id) { $(id).addEventListener('input', function () { $('rel-db-out').textContent = (Number($('rel-db').value) > 0 ? '+' : '') + $('rel-db').value + ' dB'; $('vel-out').textContent = (Number($('vel').value) > 0 ? '+' : '') + $('vel').value; }); $(id).addEventListener('change', optChanged); });
+
+
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a.spec-link');
+    if (!a || !downloads) return;
+    e.preventDefault();
+    fetch(a.getAttribute('href')).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+      .then(function (b) { return downloads.save({ filename: 'npno file format.pdf', data: b }); })
+      .catch(function () {});
+  });
+
+  window.npno2montage = { addFiles: addFiles, cards: cards,   // for scripted use and tests
+    workerCount: function () { return getPool().then(function (w) { return w.length; }); } };
+})();
+</script>
