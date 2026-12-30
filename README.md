@@ -314,14 +314,18 @@ changes nothing audible) until the loop end lands on the last frame of a block, 
   tests, working to Jeroen's instructions
 
 ## Licences
-* `ysfc_writer.py` and `templates/*.bin` come from ConvertWithMoss by Jürgen Moßgraber
-  (https://github.com/git-moss/ConvertWithMoss): the writer is a Python port of its YSFC
-  structures, and the templates are taken from it. Like that project they are licensed under
-  the GNU LGPL 3.0, and so is the YSFC part of `web/npno_core.js`, a port of `ysfc_writer.py`;
-  `npno2montage.html` contains both, and `web/build_page.py` rebuilds it from the sources. The
-  licence texts are in `LICENSES/`.
-* No licence has been chosen yet for the rest of the repository, so for now all rights to it
-  are reserved.
+The code and documents in this repository are under the MIT licence (`LICENSE`), except the
+parts that come from ConvertWithMoss by Jürgen Moßgraber
+(https://github.com/git-moss/ConvertWithMoss), which are under the GNU LGPL 3.0 like that
+project (licence texts in `LICENSES/`):
+
+* `ysfc_writer.py`, a Python port of ConvertWithMoss's YSFC structures, and `templates/*.bin`,
+  which are taken from it;
+* the YSFC section of `web/npno_core.js`, a port of `ysfc_writer.py` (marked in the file).
+
+The two pages contain `npno_core.js` (and `npno2montage.html` the templates), so they carry
+both licences, as the notice at the top of each says; `web/build_page.py` rebuilds them from
+the sources.
 
 Nord is a trademark of Clavia DMI AB, MONTAGE of Yamaha Corporation and Kronos of Korg Inc.
 This project is not affiliated with or endorsed by any of them.

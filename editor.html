@@ -1,4 +1,8 @@
 <!doctype html>
+<!-- editor.html: part of Nord Piano Sample Converter, https://github.com/vanzea/Nord-Piano-Sample-Converter
+     Copyright (c) 2026 Jeroen van Zutphen. MIT licence (LICENSE in the repository), except
+     the YSFC section of the embedded npno_core.js,
+     from ConvertWithMoss by Juergen Mossgraber, under the LGPL-3.0 (LICENSES/ in the repository). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -286,7 +290,8 @@ footer { color: var(--muted); font-size: 12.5px; display: grid; gap: 4px; border
  * (.sf2, laid out for the Korg Kronos) converter.
  * DOM-free: runs on a page, in a Web Worker and in Node. Port of npnolib.py, resample.py,
  * ysfc_writer.py, sf2_writer.py and npno2montage.py (same results, see FORMAT.md).
- * ysfc parts follow ConvertWithMoss by Juergen Mossgraber (LGPL-3.0). */
+ * Licence: MIT (see LICENSE), except the YSFC (.X7L) section, which follows ConvertWithMoss by
+ * Juergen Mossgraber and is LGPL-3.0 like that project (see LICENSES/). */
 var NPNO = (function () {
   'use strict';
 
@@ -813,6 +818,7 @@ var NPNO = (function () {
   }
 
   // ----------------------------------------------------------------- YSFC (.X7L)
+  // LGPL-3.0 from here up to the SoundFont 2 section (a port of ysfc_writer.py, see the header)
   var EL = { SWITCH: 0, BANK: 1, GROUP: 2, XA_MODE: 10, NOTE_LO: 11, NOTE_HI: 12, VEL_LO: 13, VEL_HI: 14,
     LEVEL: 40, LEVEL_VEL_SENS: 41, AEG_DECAY2: 46, AEG_RELEASE: 48, AEG_DECAY2_LVL: 52,
     COARSE: 67, FINE: 68, FILTER_TYPE: 91, CUTOFF: 92, FEG_DEPTH: 109, WAVE_NUMBER: 147 };
